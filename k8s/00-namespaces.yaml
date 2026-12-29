@@ -1,0 +1,13 @@
+# Shared parts: OPAL server, policy tarball host, users service. No Istio sidecars here.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: authz-system
+---
+# The protected app. This label is what makes Istio inject sidecars, in this namespace only.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: authz-lab
+  labels:
+    istio-injection: enabled

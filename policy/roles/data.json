@@ -1,0 +1,16 @@
+{
+  "viewer": {
+    "access": [
+      {"methods": ["GET"], "path": "orders"},
+      {"methods": ["GET"], "path": "orders/*"}
+    ],
+    "fields": ["id", "item", "status"]
+  },
+  "buyer": {
+    "access": [
+      {"methods": ["GET", "POST"], "path": "orders"},
+      {"methods": ["GET", "DELETE"], "path": "orders/*"}
+    ],
+    "fields": ["id", "item", "status", "price", "created_by", "employer_id"]
+  }
+}

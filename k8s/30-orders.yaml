@@ -1,0 +1,80 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: orders, namespace: authz-lab}
+spec:
+  selector: {matchLabels: {app: orders}}
+  template:
+    metadata: {labels: {app: orders}}
+    spec:
+      # The stock opal-client image has plain OPA. Istio needs the Envoy build, so fetch it here.
+      # For real use, build an image instead: opal-client from OPAL's Dockerfile, with this OPA.
+      initContainers:
+        - name: get-opa
+          image: curlimages/curl:latest
+          # This uid skips Istio's traffic redirect, which isn't ready during init.
+          securityContext: {runAsUser: 1337}
+          command: [sh, -ec]
+          args:
+            - |
+              curl -fsSL --retry 5 -o /opa-bin/opa "$OPA_URL"
+              echo "$OPA_SHA256  /opa-bin/opa" | sha256sum -c -
+              chmod 755 /opa-bin/opa
+          env:
+            - name: OPA_URL
+              value: https://github.com/open-policy-agent/opa-envoy-plugin/releases/download/v1.23.3-envoy/opa_envoy_linux_amd64
+            - {name: OPA_SHA256, value: c1e1853196b70b76abfdca2f6faeeadf9db434a297207028f806c57e5eb4901b}
+          volumeMounts: [{name: opa-bin, mountPath: /opa-bin}]
+      containers:
+        - name: orders
+          image: python:3.13-slim
+          command: [python, -u, /app/orders.py]
+          ports: [{containerPort: 8080}]
+          readinessProbe: {httpGet: {path: /health, port: 8080}}
+          volumeMounts: [{name: code, mountPath: /app}]
+        # The authorization sidecar: OPAL client running OPA inside it.
+        - name: opal-client
+          image: permitio/opal-client:0.10.0
+          env:
+            - {name: OPAL_AUTH_DISABLED, value: "true"} # LAB ONLY
+            - {name: OPAL_SERVER_URL, value: "http://opal-server.authz-system:7002"}
+            - {name: OPAL_DATA_TOPICS, value: user_employers}
+            - {name: OPAL_INLINE_OPA_EXEC_PATH, value: /opa-bin/opa}
+            - {name: OPAL_INLINE_OPA_CONFIG, value: '{"addr":"127.0.0.1:8181","config_file":"/opa-config/opa.yaml"}'}
+            # Without this, OPAL starts OPA in old-Rego mode and rejects these policies.
+            - {name: OPAL_OPA_V0_COMPAT, value: "false"}
+            - {name: OPAL_OPA_HEALTH_CHECK_POLICY_ENABLED, value: "true"}
+            - {name: OPAL_READY_WAITS_FOR_ALL_DATA_SOURCES, value: "true"}
+            - {name: OPAL_INLINE_OPA_LOG_FORMAT, value: http}
+          ports: [{containerPort: 7000}]
+          # No traffic until both the policy and the employer map are loaded.
+          readinessProbe: {httpGet: {path: /ready, port: 7000}, periodSeconds: 3}
+          livenessProbe: {httpGet: {path: /healthy, port: 7000}, initialDelaySeconds: 60, periodSeconds: 10, failureThreshold: 6}
+          volumeMounts:
+            - {name: opa-bin, mountPath: /opa-bin}
+            - {name: opa-config, mountPath: /opa-config}
+      volumes:
+        - {name: opa-bin, emptyDir: {}}
+        - {name: opa-config, configMap: {name: opa-config}}
+        - {name: code, configMap: {name: orders-code}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: orders, namespace: authz-lab}
+spec:
+  selector: {app: orders}
+  ports: [{name: http, port: 8080}]
+---
+# Somewhere to send test requests from.
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: client, namespace: authz-lab}
+spec:
+  selector: {matchLabels: {app: client}}
+  template:
+    metadata: {labels: {app: client}}
+    spec:
+      terminationGracePeriodSeconds: 1
+      containers:
+        - name: client
+          image: curlimages/curl:latest
+          command: [sleep, infinity]

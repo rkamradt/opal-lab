@@ -1,0 +1,13 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - k8s/00-namespaces.yaml
+  - k8s/10-system.yaml
+  - k8s/20-istio-opa.yaml
+  - k8s/30-orders.yaml
+# Each ConfigMap's name includes a hash of its content, so changing a file restarts what uses it.
+configMapGenerator:
+  - {name: policy-bundle, namespace: authz-system, files: [bundle.tar.gz]}
+  - {name: users-code, namespace: authz-system, files: [apps/users.py]}
+  - {name: orders-code, namespace: authz-lab, files: [apps/orders.py]}
+  - {name: opa-config, namespace: authz-lab, files: [apps/opa.yaml]}

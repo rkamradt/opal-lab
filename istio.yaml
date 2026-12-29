@@ -1,0 +1,21 @@
+# Istio control plane only: no ingress gateway, so it doesn't compete with an existing ingress.
+apiVersion: install.istio.io/v1alpha1
+kind: IstioOperator
+spec:
+  profile: minimal
+  meshConfig:
+    accessLogFile: /dev/stdout
+    extensionProviders:
+      - name: opa-ext-authz
+        envoyExtAuthzGrpc:
+          service: opa-ext-authz.local
+          port: 9191
+          timeout: 1s # Istio's default is 600s
+  values:
+    pilot:
+      resources:
+        requests: {cpu: 100m, memory: 512Mi}
+    global:
+      proxy:
+        resources:
+          requests: {cpu: 20m, memory: 64Mi}
