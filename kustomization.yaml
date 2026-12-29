@@ -9,5 +9,4 @@ resources:
 configMapGenerator:
   - {name: policy-bundle, namespace: authz-system, files: [bundle.tar.gz]}
   - {name: users-code, namespace: authz-system, files: [apps/users.py]}
-  - {name: orders-code, namespace: authz-lab, files: [apps/orders.py]}
   - {name: opa-config, namespace: authz-lab, files: [apps/opa.yaml]}

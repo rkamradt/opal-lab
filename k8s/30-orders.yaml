@@ -26,11 +26,12 @@ spec:
           volumeMounts: [{name: opa-bin, mountPath: /opa-bin}]
       containers:
         - name: orders
-          image: python:3.13-slim
-          command: [python, -u, /app/orders.py]
+          image: ghcr.io/rkamradt/opal-orders:latest
+          imagePullPolicy: Always
           ports: [{containerPort: 8080}]
           readinessProbe: {httpGet: {path: /health, port: 8080}}
-          volumeMounts: [{name: code, mountPath: /app}]
+          env:
+            - {name: OPA_URL, value: "http://127.0.0.1:8181"}
         # The authorization sidecar: OPAL client running OPA inside it.
         - name: opal-client
           image: permitio/opal-client:0.10.0
@@ -55,7 +56,6 @@ spec:
       volumes:
         - {name: opa-bin, emptyDir: {}}
         - {name: opa-config, configMap: {name: opa-config}}
-        - {name: code, configMap: {name: orders-code}}
 ---
 apiVersion: v1
 kind: Service
