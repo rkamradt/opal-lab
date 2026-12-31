@@ -9,6 +9,37 @@ spec:
   endpoints: [{address: 127.0.0.1}]
   ports: [{number: 9191, name: grpc, protocol: GRPC}]
 ---
+# Strip any client-supplied identity headers before OPA processes the request.
+# Without this a caller could spoof x-user-id by setting it themselves.
+apiVersion: networking.istio.io/v1alpha3
+kind: EnvoyFilter
+metadata: {name: strip-identity-headers, namespace: authz-lab}
+spec:
+  workloadSelector:
+    labels: {app: orders}
+  configPatches:
+    - applyTo: HTTP_FILTER
+      match:
+        context: SIDECAR_INBOUND
+        listener:
+          filterChain:
+            filter:
+              name: envoy.filters.network.http_connection_manager
+              subFilter:
+                name: envoy.filters.http.ext_authz
+      patch:
+        operation: INSERT_BEFORE
+        value:
+          name: envoy.filters.http.lua
+          typed_config:
+            "@type": type.googleapis.com/envoy.extensions.filters.http.lua.v3.Lua
+            inline_code: |
+              function envoy_on_request(request_handle)
+                request_handle:headers():remove("x-user-id")
+                request_handle:headers():remove("x-employer-id")
+                request_handle:headers():remove("x-visible-fields")
+              end
+---
 # Send every request for the orders app to OPA first.
 apiVersion: security.istio.io/v1
 kind: AuthorizationPolicy
