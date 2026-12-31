@@ -13,6 +13,7 @@ decision := {
 		"x-user-id": claims.sub,
 		"x-employer-id": employer,
 		"x-visible-fields": concat(",", visible_fields),
+		"authorization": req.headers.authorization,
 	},
 } if {
 	allow
